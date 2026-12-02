@@ -1,0 +1,49 @@
+name: my-first-app
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'my-first-app/**'
+      - '.github/workflows/my-first-app.yml'
+
+defaults:
+  run:
+    working-directory: my-first-app
+
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: my-first-app/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  e2e:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: my-first-app/package-lock.json
+      - name: Install simulator runtime libraries
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-0 xvfb
+      - run: npm ci
+      - run: npm run test:e2e
+      - name: Upload glasses screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: glasses-screenshot
+          path: my-first-app/e2e/output/
+          if-no-files-found: ignore
