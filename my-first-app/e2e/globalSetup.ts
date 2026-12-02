@@ -54,8 +54,9 @@ export async function setup(): Promise<void> {
     start(simulatorBinary(), simArgs, 'simulator')
   }
 
-  // The app logs this once it has restored the count and rendered.
-  await waitForLog(/\[g2demo\] .*(count=|starting at 0)/, -1, 60_000)
+  // main.ts logs this after the page is drawn and onEvenHubEvent is subscribed,
+  // so inputs sent from here on reach the handler.
+  await waitForLog(/\[g2demo\] ready /, -1, 60_000)
 }
 
 export async function teardown(): Promise<void> {

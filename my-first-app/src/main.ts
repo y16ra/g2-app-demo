@@ -66,6 +66,9 @@ bridge.onEvenHubEvent((event) => {
   console.log(`[g2demo] count=${count} after ${gesture}`)
 })
 
+// The e2e setup waits for this line: the page is drawn and input is handled.
+console.log(`[g2demo] ready count=${count}`)
+
 function renderCount(): void {
   void bridge.textContainerUpgrade(new TextContainerUpgrade({
     containerID: CONTAINER_ID,
