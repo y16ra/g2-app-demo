@@ -12,8 +12,12 @@ This is a demo/practice repository for Even Hub G2 smart-glasses apps. It curren
 npm install                 # install dependencies
 npm run dev                 # start Vite dev server (http://localhost:5173)
 npm run build                # tsc typecheck + vite build
-npx tsc --noEmit             # typecheck only, no test suite exists yet
+npm run typecheck            # typecheck app code (src) and test harness (e2e, configs)
+npm test                     # Vitest unit tests (src/**/*.test.ts), no simulator needed
+npm run test:e2e             # starts Vite + evenhub-simulator, drives it via the automation API
 ```
+
+`npm run test:e2e` launches its own dev server on 5173 and simulator on 9898 (under `xvfb-run` on Linux with no `DISPLAY`), so stop any running `npm run dev` first. To run against a simulator you already started, set `E2E_AUTOMATION_URL=http://localhost:9898`. On Linux the simulator needs `libwebkit2gtk-4.1-0` (and `xvfb` when headless). The glasses screenshot lands in `e2e/output/`. CI (`.github/workflows/my-first-app.yml`) runs both suites.
 
 ### Testing with the simulator
 
@@ -31,7 +35,7 @@ For scripted/automated testing, launch with `--automation-port <PORT>` to expose
 ## Architecture
 
 - `app.json` — Even Hub manifest (package id, permissions, SDK/app version constraints). Required for packaging; not present in a stock Vite scaffold.
-- `src/main.ts` — entire app logic. The pattern: await `waitForEvenAppBridge()`, restore the counter, build a `TextContainerProperty` (or other container types) and render it via `bridge.createStartUpPageContainer(...)`, then subscribe once via `bridge.onEvenHubEvent(...)` and route by inspecting which payload key is present on the event (`event.textEvent` / `event.listEvent` / `event.sysEvent` / `event.audioEvent`).
+- `src/main.ts` wires the app; logic lives in small modules with unit tests beside them: `src/input.ts` (bridge event → gesture, including the quirks below), `src/counter.ts` (pure count rules and display text), `src/countStore.ts` (bridge + localStorage persistence). Keep SDK-facing code thin so new logic stays testable with a fake bridge. The pattern in `main.ts`: await `waitForEvenAppBridge()`, restore the counter, build a `TextContainerProperty` (or other container types) and render it via `bridge.createStartUpPageContainer(...)`, then subscribe once via `bridge.onEvenHubEvent(...)` and route by inspecting which payload key is present on the event (`event.textEvent` / `event.listEvent` / `event.sysEvent` / `event.audioEvent`).
 - Counter gestures: tap or swipe up (`OsEventTypeList.SCROLL_TOP_EVENT`) increments, swipe down (`OsEventTypeList.SCROLL_BOTTOM_EVENT`) decrements and clamps at 0, double-tap exits. The count is stored with `bridge.setLocalStorage` / `getLocalStorage` (SDK phone-side storage, no extra permission) and mirrored to `window.localStorage`. Write to the bridge only after a read has succeeded. A failed or timed-out read is not an empty key: resume from `localStorage` and leave the bridge alone. Bridge writes are not timed out; one is in flight and a newer count replaces a queued one. Simulator 0.9.5 keeps the bridge value for the process lifetime; a full process restart sees an empty key and resumes from `localStorage`.
 - Everything outside `app.json` is a standard Vite project (`index.html`, `tsconfig.json`, `public/`) — Even Hub-specific surface area is intentionally small.
 
