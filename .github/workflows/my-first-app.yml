@@ -15,6 +15,7 @@ defaults:
 jobs:
   unit:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,6 +30,7 @@ jobs:
 
   e2e:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,10 +38,18 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: my-first-app/package-lock.json
+      # A stalled mirror once hung apt-get update until the 6-hour job limit,
+      # so bound the step and let apt retry slow fetches.
       - name: Install simulator runtime libraries
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-0 xvfb
+        timeout-minutes: 8
+        run: |
+          APT_OPTS="-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30"
+          sudo apt-get $APT_OPTS update
+          sudo apt-get $APT_OPTS install -y libwebkit2gtk-4.1-0 xvfb
       - run: npm ci
-      - run: npm run test:e2e
+      - name: Run e2e tests
+        timeout-minutes: 5
+        run: npm run test:e2e
       - name: Upload glasses screenshot
         if: always()
         uses: actions/upload-artifact@v4
